@@ -55,6 +55,8 @@ import mediaAccreditationRoutes from "./routes/mediaAccreditation.js";
 import adminTicketRoutes from "./routes/admin/tickets.js";
 import adminAnalyticsRoutes from "./routes/admin/analytics.js";
 import adminActivityRoutes from "./routes/admin/activity.js";
+import voteRoutes from "./routes/votes.js";
+import adminVoteRoutes from "./routes/admin/votes.js";
 import adminStorageRoutes from "./routes/admin/storage.js";
 import { activityLogger } from "./middleware/activityLog.js";
 
@@ -115,6 +117,7 @@ app.use("/api/ticket-types", ticketTypeRoutes);
 app.use("/api/checkout", checkoutRoutes);
 app.use("/api/referrals", referralRoutes);
 app.use("/api/webhooks", webhookRoutes);
+app.use("/api/votes", voteRoutes);
 app.use("/api/media-accreditation", mediaAccreditationRoutes);
 
 // Admin — all behind requireAuth + requireRole (see middleware/auth.js).
@@ -147,6 +150,7 @@ app.use("/api/admin/referrals", adminReferralRoutes);
 app.use("/api/admin/users", adminUserRoutes);
 app.use("/api/admin/tickets", adminTicketRoutes);
 app.use("/api/admin/analytics", adminAnalyticsRoutes);
+app.use("/api/admin/votes", adminVoteRoutes);
 app.use("/api/admin/activity", adminActivityRoutes);
 app.use("/api/admin/storage", adminStorageRoutes);
 

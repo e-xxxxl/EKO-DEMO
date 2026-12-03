@@ -14,6 +14,7 @@ import TicketType from "../models/TicketType.js";
 import ReferralCode from "../models/ReferralCode.js";
 import MembershipTier from "../models/MembershipTier.js";
 import AdminUser from "../models/AdminUser.js";
+import PlayerPoll, { MONTHS } from "../models/PlayerPoll.js";
 
 // The first part of an /api/admin/<section>/... path, as a heading and a noun
 // ("Deleted fixture ..."), plus the model and field that give a record its name.
@@ -40,6 +41,7 @@ const SECTIONS = {
   orders: { title: "Shop orders", noun: "order" },
   referrals: { title: "Referral codes", noun: "referral code", model: ReferralCode, field: "code" },
   users: { title: "Staff accounts", noun: "staff account", model: AdminUser, field: "name" },
+  votes: { title: "Player votes", noun: "vote", model: PlayerPoll, field: "title" },
   tickets: { title: "Ticketing", noun: "ticket" },
 };
 
@@ -65,7 +67,11 @@ async function lookupName(section, id) {
 function describe({ method, section, rest, id, name, body }) {
   const info = SECTIONS[section] || { title: section, noun: "item" };
   const sub = rest.filter((s) => !isId(s));
-  const given = name || body?.name || body?.title || body?.opponent || body?.clubName || body?.caption || body?.code || "";
+  const voteLabel =
+    section === "votes" && body?.type
+      ? body.title || (body.type === "month" ? `Player of the Month: ${MONTHS[Number(body.month) - 1] || body.month} ${body.year}` : `Player of the Season: ${body.season || ""}`.trim())
+      : "";
+  const given = name || body?.name || body?.title || voteLabel || body?.opponent || body?.clubName || body?.caption || body?.code || "";
   const target = quote(given);
   const common = { section: info.title };
 
@@ -73,6 +79,7 @@ function describe({ method, section, rest, id, name, body }) {
   if (section === "upload") return { ...common, action: "upload", summary: `Uploaded a photo${body?.folder ? ` (${String(body.folder).replace(/^eko-united-fc\/?/, "") || "general"})` : ""}` };
   if (section === "media" && sub[0] === "delete") return { ...common, action: "delete", summary: `Deleted a photo from the library`, targetId: body?.publicId };
   if (section === "users" && sub[0] === "password") return { ...common, action: "action", summary: `Reset the password of staff account${target}` };
+  if (section === "votes" && sub[0] === "close") return { ...common, action: "action", summary: `Closed voting early on${target || " a vote"}` };
   if (section === "orders" && sub[0] === "mark-paid") return { ...common, action: "action", summary: `Marked a shop order as paid` };
   if (section === "orders" && sub[0] === "resend-confirmation") return { ...common, action: "action", summary: `Re-sent an order confirmation email` };
   if (section === "tickets" && sub[0] === "validate") return { ...common, action: "action", summary: `Checked a ticket in at the gate` };
@@ -106,7 +113,9 @@ export function activityLogger(req, res, next) {
   if (!section || section === "auth" || (section === "tickets" && rest[0] === "lookup")) return next();
 
   const id = rest.find(isId);
-  const pending = method === "DELETE" || method === "PUT" || method === "PATCH" ? lookupName(section, id) : Promise.resolve("");
+  // A name is looked up first for anything aimed at one record, including actions
+  // like "close", so the log can say which one.
+  const pending = id ? lookupName(section, id) : Promise.resolve("");
 
   res.on("finish", () => {
     if (res.statusCode >= 400 || !req.admin) return;
